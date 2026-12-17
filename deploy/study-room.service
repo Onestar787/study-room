@@ -1,0 +1,16 @@
+# 手动部署时复制到 /etc/systemd/system/study-room.service 的参考文件
+# （deploy/setup_ecs.sh 会自动生成这一份；User 按实际登录账号修改，如 ubuntu 或 root）
+[Unit]
+Description=Study Room Reservation (Flask + Gunicorn)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/study-room
+EnvironmentFile=/opt/study-room/.env
+ExecStart=/opt/study-room/.venv/bin/gunicorn -c gunicorn.conf.py app:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+# 让 Linux 上执行的脚本始终用 LF 换行，避免 Windows 检出后多出 \r 导致 bash 报错
+* text=auto
+*.sh text eol=lf
+Procfile text eol=lf
+Dockerfile text eol=lf

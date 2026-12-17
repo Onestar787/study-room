@@ -36,6 +36,10 @@ study-room/
 ├── Dockerfile             IaaS 的 Docker 镜像构建文件（可选）
 ├── .env.example           环境变量示例（复制为 .env 后填写）
 ├── DEPLOY.md              部署实验记录模板 + 报告素材（IaaS / PaaS 对比表、截图清单）
+├── deploy/
+│   ├── setup_ecs.sh       IaaS 一键部署脚本（Ubuntu：装环境 + systemd + Nginx + 健康检查）
+│   ├── study-room.service systemd 参考文件
+│   └── nginx-study-room.conf Nginx 反向代理参考文件
 ├── templates/
 │   ├── base.html          公共布局和样式（导航栏、卡片、座位颜色、toast 都在这里）
 │   ├── login.html         登录/注册页
