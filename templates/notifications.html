@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+    <h2 style="margin:0;">消息通知{% if total %}<span class="hint" style="margin:0 0 0 8px; font-weight:400;">共 {{ total }} 条</span>{% endif %}</h2>
+    {% if unread_notifications %}
+      <form method="post" action="{{ url_for('notifications_read_all') }}" style="margin:0;">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-light btn-sm" type="submit">全部标为已读（{{ unread_notifications }}）</button>
+      </form>
+    {% endif %}
+  </div>
+  <p class="hint" style="margin-top:8px;">预约成功、候补成功、超时释放、被管理员取消等消息都会发到这里。点击未读消息会标为已读，关联了预约的会自动跳到对应的预约卡片。</p>
+  {% if rows %}
+    {% for n in rows %}
+      <div class="msg-item {{ 'unread' if not n.is_read }}">
+        <div class="msg-body">
+          {% if not n.is_read %}
+            <form method="post" action="{{ url_for('notification_read', nid=n.id) }}" class="msg-link-wrap">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="msg-link"><span class="msg-dot"></span>{{ n.content }}</button>
+            </form>
+          {% else %}
+            <div>{{ n.content }}</div>
+          {% endif %}
+          <div class="msg-time">{{ n.created_at[:16].replace('T', ' ') }}{% if n.link %}<a class="msg-link-a" href="{{ n.link }}">查看对应预约</a>{% endif %}</div>
+        </div>
+        {% if not n.is_read %}
+          <form method="post" action="{{ url_for('notification_read', nid=n.id) }}" class="msg-actions">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="stay" value="1">
+            <button class="btn btn-light btn-sm" type="submit">标为已读</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endfor %}
+    {% if pages > 1 %}
+      <div class="pager">
+        {% if page > 1 %}<a href="{{ url_for('notifications', page=page-1) }}">上一页</a>{% endif %}
+        <span>第 {{ page }} / {{ pages }} 页（每页 20 条）</span>
+        {% if page < pages %}<a href="{{ url_for('notifications', page=page+1) }}">下一页</a>{% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="hint">还没有消息。</p>
+  {% endif %}
+</div>
+{% endblock %}

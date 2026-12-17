@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>个人中心</h2>
+  <div class="profile-grid">
+    <div class="stat">学号<strong style="font-size:18px;">{{ user.student_id }}</strong></div>
+    <div class="stat">姓名<strong style="font-size:18px;">{{ user.name }}</strong></div>
+    <div class="stat">身份<strong style="font-size:18px;">{{ '管理员' if user.is_admin else '学生' }}</strong></div>
+    <div class="stat">信用状态<strong style="font-size:18px;">{{ '受限' if credit.restricted else '正常' }}</strong></div>
+  </div>
+  {% if credit.restricted %}
+    <div class="credit-box credit-ban">你近 7 天内有 {{ credit.expired_7d }} 次超时未签到，预约权限暂停至 <strong>{{ credit.banned_until }}</strong>，到期自动恢复。</div>
+  {% elif credit.expired_7d > 0 %}
+    <div class="credit-box credit-warn">信用提醒：近 7 天已有 {{ credit.expired_7d }} 次超时未签到，累计 3 次将暂停预约 7 天。</div>
+  {% else %}
+    <div class="credit-box credit-ok">信用良好：近 7 天没有超时未签到记录。按时签到、离开时取消预约可以保持信用。</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>我的预约统计</h2>
+  <div class="profile-grid">
+    <div class="stat">累计有效预约<strong>{{ stats.total }}</strong></div>
+    <div class="stat">累计预约时长<strong>{{ stats.hours }} 小时</strong></div>
+    <div class="stat">签到率<strong>{{ stats.checkin_rate }}%</strong></div>
+    <div class="stat">已签到 / 超时释放<strong style="font-size:18px;">{{ stats.checked }} / {{ stats.expired }}</strong></div>
+    <div class="stat">最常去的区域<strong style="font-size:16px;">{{ stats.fav_zone }}</strong></div>
+    <div class="stat">最常约的时段<strong style="font-size:16px;">{{ stats.fav_slot }}</strong></div>
+  </div>
+  <p class="hint" style="margin-top:10px;">签到率 = 已签到次数 /（已签到 + 超时自动释放），不含尚未到时间的预约。</p>
+</div>
+
+<div class="card">
+  <h2>修改密码</h2>
+  <form method="post" style="max-width:360px;">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>原密码
+      <input type="password" name="old_password" required autocomplete="current-password">
+    </label>
+    <label>新密码（至少 6 位）
+      <input type="password" name="new_password" required minlength="6" autocomplete="new-password">
+    </label>
+    <label>确认新密码
+      <input type="password" name="confirm_password" required minlength="6" autocomplete="new-password">
+    </label>
+    <button class="btn" type="submit">保存新密码</button>
+  </form>
+</div>
+{% endblock %}

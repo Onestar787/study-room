@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>空座速查</h2>
+  <form method="get" class="filters">
+    <label>日期
+      <input type="date" name="date" value="{{ day }}" min="{{ today }}" max="{{ max_day }}" onchange="this.form.submit()">
+    </label>
+    <label>开始时间
+      <select name="start" onchange="this.form.submit()">
+        {% for t in start_options %}
+          <option value="{{ t }}" {% if t == start %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>结束时间
+      <select name="end" onchange="this.form.submit()">
+        {% for t in end_options %}
+          <option value="{{ t }}" {% if t == end %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn btn-light" type="submit">查询</button></noscript>
+  </form>
+
+  <p class="hint" style="margin-top:12px;">{{ day }} · {{ slot }} —— 全部区域共 <strong>{{ total_free }}</strong> 个空闲座位</p>
+
+  {% for z in zones %}
+    <div class="zone-card">
+      <div>
+        <div style="font-weight:600;">{{ z.name }}<span class="hint" style="margin-left:6px;">{{ z.building }}</span></div>
+        <div class="hint" style="margin:4px 0 0;">座位 {{ z.seat_count }} 个 · 维修 {{ z.maintenance_count }} 个 · 已约 {{ z.used }} 个</div>
+      </div>
+      <div style="text-align:center;">
+        <div class="zone-free">{{ z.free }}</div>
+        <div class="hint" style="margin:0;">空闲</div>
+      </div>
+      <a class="btn {% if z.free == 0 %}btn-light{% endif %}" style="text-decoration:none; white-space:nowrap; display:inline-block;" href="{{ url_for('seats', zone=z.id, date=day, slot=slot) }}">{% if z.free == 0 %}已约满{% else %}去看看{% endif %}</a>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

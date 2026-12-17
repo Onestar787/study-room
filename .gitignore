@@ -1,0 +1,19 @@
+# 本地虚拟环境和缓存（不要提交）
+.venv/
+__pycache__/
+*.pyc
+
+# 本地数据库文件（每次运行自动生成，也不要提交）
+study.db
+study.db-wal
+study.db-shm
+
+# 本地环境变量文件（含密钥，不要提交；示例见 .env.example）
+.env
+.env.local
+
+# 编辑器/系统杂项
+.vscode/
+.idea/
+.DS_Store
+*.log

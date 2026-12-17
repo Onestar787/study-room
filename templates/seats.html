@@ -1,0 +1,477 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>选座预约</h2>
+  {% for a in announcements %}
+    <div class="notice">{% if a.pinned %}<span class="pin-badge">置顶</span>{% endif %}{{ a.content }}<span class="notice-time">{{ a.created_at[:16].replace('T', ' ') }}</span></div>
+  {% endfor %}
+
+  {% if credit.restricted %}
+    <div class="credit-box credit-ban" style="margin: 0 0 12px;">
+      你近 7 天内有 {{ credit.expired_7d }} 次超时未签到，预约权限暂停至 <strong>{{ credit.banned_until }}</strong>，到期自动恢复；可在「个人中心」查看信用记录。
+    </div>
+  {% endif %}
+
+  <div class="zone-tabs">
+    {% for z in zones %}
+      <a class="{{ 'active' if z.id == zone_id }}" href="{{ url_for('seats', zone=z.id, date=day, start=start, end=end) }}">{{ z.name }}</a>
+    {% endfor %}
+  </div>
+
+  <form method="get" class="filters">
+    <input type="hidden" name="zone" value="{{ zone_id }}">
+    <label>日期
+      <input type="date" name="date" value="{{ day }}" min="{{ today }}" max="{{ max_day }}" onchange="this.form.submit()">
+    </label>
+    <label>开始时间
+      <select name="start" onchange="this.form.submit()">
+        {% for t in start_options %}
+          <option value="{{ t }}" {% if t == start %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>结束时间
+      <select name="end" onchange="this.form.submit()">
+        {% for t in end_options %}
+          <option value="{{ t }}" {% if t == end %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn btn-light" type="submit">查询</button></noscript>
+  </form>
+
+  <div class="list-meta">
+    <p class="hint">
+      {{ zone_name }} · {{ day }} · {{ slot }} —— 空闲座位 <strong>{{ free_count }}</strong> / {{ seats_count }}
+    </p>
+    <div class="refresh-box">
+      <label class="free-toggle" title="勾选后只显示空闲座位，其余座位留空但位置不变"><input type="checkbox" id="only-free"> 只看空闲</label>
+      <span class="refresh-time">数据更新于 <span id="updated-at">{{ updated_at }}</span></span>
+      <button type="button" class="btn btn-light btn-sm" id="refresh-seats">刷新空座</button>
+    </div>
+  </div>
+
+  {% if reserved_seat %}
+    <div class="booked-banner" id="booked-banner">
+      <span>已为你预约：<strong>{{ reserved_seat.seat.seat_no }}</strong> · {{ day }} · {{ reserved_slot }}，座位已在下方高亮，请按时签到。</span>
+      <span class="banner-actions">
+        <a href="{{ url_for('my_reservations') }}">查看我的预约</a>
+        <a href="{{ url_for('seats', zone=zone_id, date=day, start=start, end=end) }}">继续选座</a>
+      </span>
+    </div>
+  {% endif %}
+
+  {% if recommendation %}
+    <div class="rec">
+      <div>
+        <strong>智能推荐：{{ recommendation.seat_no }}</strong>
+        <span class="hint" style="margin:0 0 0 8px;">{{ rec_reason }}</span>
+      </div>
+      <button class="btn btn-sm" type="button" data-seat-id="{{ recommendation.id }}" data-seat-no="{{ recommendation.seat_no }}">预约 {{ recommendation.seat_no }}</button>
+    </div>
+  {% else %}
+    <div class="rec rec-empty">当前区域这个时段已约满，没有可推荐的座位，换个区域或时段试试，或者登记候补。</div>
+  {% endif %}
+
+  {% if my_wait %}
+    <div class="wait-box">
+      <div>
+        <strong>候补中：第 {{ my_wait.position }} 位</strong>（共 {{ my_wait.total }} 人）· {{ my_wait.slot }}{% if my_wait.seat_no %} · 指定座位 {{ my_wait.seat_no }}{% endif %}
+        <div class="hint" style="margin:2px 0 0;">有人取消时系统会按顺序自动为你预约并发送消息，请留意「消息」。</div>
+      </div>
+      <form method="post" action="{{ url_for('waitlist_cancel') }}" onsubmit="return confirm('确定取消这条候补吗？');">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="id" value="{{ my_wait.id }}">
+        <button class="btn btn-light btn-sm" type="submit">取消候补</button>
+      </form>
+    </div>
+  {% elif free_count == 0 and not credit.restricted %}
+    <div class="wait-box">
+      <div>
+        <strong>当前区域该时段已约满</strong>
+        <div class="hint" style="margin:2px 0 0;">可以登记候补：有人取消时按登记顺序自动分配并通知你{% if wait_count %}（已有 {{ wait_count }} 人排队）{% endif %}。</div>
+      </div>
+      <form method="post" action="{{ url_for('waitlist_add') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="zone_id" value="{{ zone_id }}">
+        <input type="hidden" name="date" value="{{ day }}">
+        <input type="hidden" name="slot" value="{{ slot }}">
+        <button class="btn btn-sm" type="submit">登记候补</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if taken_seats and not credit.restricted %}
+    <div class="wait-box">
+      <div>
+        <strong>想约的座位已被占？</strong>
+        <div class="hint" style="margin:2px 0 0;">可以登记「指定座位候补」：只等这一个座位，它在所选时段被释放时系统按顺序自动帮你约上并发送消息。</div>
+      </div>
+      <form method="post" action="{{ url_for('waitlist_add') }}" class="seat-wait-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="zone_id" value="{{ zone_id }}">
+        <input type="hidden" name="date" value="{{ day }}">
+        <input type="hidden" name="slot" value="{{ slot }}">
+        <select name="seat_id" aria-label="选择要候补的座位">
+          {% for s in taken_seats %}
+            <option value="{{ s.id }}">{{ s.seat_no }}（已被预约：{{ s.busy_text }}）</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-sm" type="submit">候补该座位</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <div class="seat-map">
+    <div class="podium">讲台 / 入口</div>
+    {% for row in seat_rows %}
+      <div class="seat-row">
+        <span class="row-label">{{ row.letter }}</span>
+        <div class="seat-row-grid">
+          {% for item in row.seats %}
+            <div class="seat {{ item.state }}{% if item.just_booked %} just-booked{% endif %}" title="{{ item.title }}">
+              {% if item.state == 'free' %}
+                <button type="button" data-seat-id="{{ item.seat.id }}" data-seat-no="{{ item.seat.seat_no }}" aria-label="预约 {{ item.seat.seat_no }}">{{ item.seat.seat_no }}</button>
+              {% else %}
+                <span>{{ item.seat.seat_no }}</span>
+              {% endif %}
+              <div class="mini-bar">
+                {% for seg in item.segments %}
+                  <div class="mini-seg {{ seg.kind }}" style="left: {{ seg.left }}%; width: {{ seg.width }}%;"></div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+    <div class="legend" style="margin-top:10px;">
+      <span><i class="dot free"></i>空闲（点击预约）</span>
+      <span><i class="dot mine"></i>我已预约</span>
+      <span><i class="dot taken"></i>已被预约</span>
+      <span><i class="dot maintenance"></i>维修中</span>
+      <span><i class="dot bar"></i>座位下方时间条为 08:00–22:00，<i class="dot bar-taken" style="margin-left:4px;"></i> 表示被占用的时段</span>
+    </div>
+  </div>
+  <p class="hint" style="margin:0;">鼠标悬停在灰色座位上可以看到它被占用的具体时间段。</p>
+</div>
+
+<div class="card">
+  <h2>预约小提示</h2>
+  <p class="hint" style="margin:0;">
+    {% if free_count == 0 %}
+      当前区域这个时段已经约满，换一个时段或区域试试；也可以到「我的预约」释放自己不需要的座位，或直接登记候补等别人释放。
+    {% else %}
+      当前还有 {{ free_count }} 个空闲座位。点击绿色座位后会弹出确认框，选好日期和时间段再点「确认预约」；离开时记得在「我的预约」里取消，把座位共享给其他同学。同一时段只能约 1 个座位，每天最多 3 条，最多提前 1 天预约。
+    {% endif %}
+  </p>
+</div>
+
+<!-- 预约确认弹窗：点座位不会直接预约，先在这里确认 / 调整时间段 -->
+<div class="modal-mask" id="book-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
+    <div class="modal-head">
+      <h3 id="book-modal-title">确认预约</h3>
+      <button type="button" class="modal-close" id="book-close" aria-label="关闭">×</button>
+    </div>
+    <form method="post" action="{{ url_for('reserve') }}" id="book-form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="seat_id" id="book-seat-id">
+      <input type="hidden" name="slot" id="book-slot">
+
+      <div class="book-target">
+        <div class="book-seat" id="book-seat-no">A1</div>
+        <div class="book-zone">{{ zone_name }}</div>
+      </div>
+
+      <div class="modal-busy">
+        <div class="modal-busy-title">该座位当日已占用的时段<span class="hint" id="book-busy-summary" style="margin:0 0 0 6px; font-weight:400;"></span></div>
+        <div id="book-busy-chips"></div>
+        <div class="modal-timeline" id="book-timeline"></div>
+        <div class="timeline-scale"><span>08:00</span><span>15:00</span><span>22:00</span></div>
+      </div>
+
+      <label>日期
+        <input type="date" id="book-date" name="date" value="{{ day }}" min="{{ today }}" max="{{ max_day }}" required>
+      </label>
+      <div class="book-times">
+        <label>开始时间
+          <select id="book-start" required></select>
+        </label>
+        <label>结束时间
+          <select id="book-end" required></select>
+        </label>
+      </div>
+
+      <p class="book-duration" id="book-duration"></p>
+      <p class="book-error" id="book-error" role="alert"></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="book-cancel">取消</button>
+        <button type="submit" class="btn" id="book-submit">确认预约</button>
+      </div>
+      <p class="modal-tips">
+        开始 / 结束时间按 30 分钟一档（08:00–22:00）；同一座位时间有重叠的预约只能有一条，同一时段每人只能约 1 个座位，每天最多 3 条。
+      </p>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  var ALL_TIMES = {{ start_options|tojson }};
+  var TODAY = {{ today|tojson }};
+  var MAX_DAY = {{ max_day|tojson }};
+  var DEFAULT_STATE = { day: {{ day|tojson }}, start: {{ start|tojson }}, end: {{ end|tojson }} };
+  var SEAT_BUSY = {{ seat_busy|tojson }};
+  var STEP = 30;
+
+  var modal = document.getElementById('book-modal');
+  var form = document.getElementById('book-form');
+  var seatIdInput = document.getElementById('book-seat-id');
+  var seatNoEl = document.getElementById('book-seat-no');
+  var slotInput = document.getElementById('book-slot');
+  var dateInput = document.getElementById('book-date');
+  var startSel = document.getElementById('book-start');
+  var endSel = document.getElementById('book-end');
+  var durationEl = document.getElementById('book-duration');
+  var errorEl = document.getElementById('book-error');
+  var submitBtn = document.getElementById('book-submit');
+  var busyChipsEl = document.getElementById('book-busy-chips');
+  var busySummaryEl = document.getElementById('book-busy-summary');
+  var timelineEl = document.getElementById('book-timeline');
+  var OPEN_MIN = 8 * 60;
+  var TOTAL_MIN = 14 * 60;
+  // 记住上一次在弹窗里选过的时间（点取消再打开时不用重选）
+  var lastChoice = { start: DEFAULT_STATE.start, end: DEFAULT_STATE.end };
+
+  function toMin(t) {
+    var parts = String(t).split(':');
+    return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+  }
+  function nowMin() {
+    var d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
+  function ceilStep(m) {
+    return Math.ceil(m / STEP) * STEP;
+  }
+  function setOptions(sel, list) {
+    sel.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      var opt = document.createElement('option');
+      opt.value = list[i];
+      opt.textContent = list[i];
+      sel.appendChild(opt);
+    }
+  }
+
+  // ---------- 该座位当天已占用的时段（弹窗内展示 + 选时间时即时拦截冲突） ----------
+  function getBusy(day, seatId) {
+    var map = SEAT_BUSY[day] || {};
+    return map[String(seatId)] || [];
+  }
+  function renderBusy() {
+    var busy = getBusy(dateInput.value, seatIdInput.value);
+    busyChipsEl.innerHTML = '';
+    timelineEl.innerHTML = '';
+    if (!busy.length) {
+      busyChipsEl.innerHTML = '<span class="busy-none">该座位当天全天空闲</span>';
+      busySummaryEl.textContent = '（全天空闲）';
+      return;
+    }
+    busySummaryEl.textContent = '（共 ' + busy.length + ' 段，灰色为他人、蓝色为我的）';
+    busy.forEach(function (b) {
+      var chip = document.createElement('span');
+      chip.className = 'busy-chip' + (b[1] ? ' mine' : '');
+      chip.textContent = (b[1] ? '我的预约 ' : '已被预约 ') + b[0];
+      busyChipsEl.appendChild(chip);
+      var seg = document.createElement('div');
+      seg.className = 'modal-seg' + (b[1] ? ' mine' : '');
+      var parts = b[0].split('-');
+      var st = toMin(parts[0]), en = toMin(parts[1]);
+      seg.style.left = ((st - OPEN_MIN) * 100 / TOTAL_MIN) + '%';
+      seg.style.width = Math.max((en - st) * 100 / TOTAL_MIN, 1.5) + '%';
+      timelineEl.appendChild(seg);
+    });
+  }
+  function findConflict(day, startText, endText) {
+    if (!startText || !endText) return null;
+    var s = toMin(startText), e = toMin(endText);
+    if (e <= s) return null;
+    var busy = getBusy(day, seatIdInput.value);
+    for (var i = 0; i < busy.length; i++) {
+      var parts = busy[i][0].split('-');
+      if (s < toMin(parts[1]) && toMin(parts[0]) < e) return busy[i];
+    }
+    return null;
+  }
+  function refreshValidation() {
+    var err = '';
+    var day = dateInput.value, s = startSel.value, e = endSel.value;
+    if (!day || !s || !e) {
+      err = '请先选好日期、开始时间和结束时间';
+    } else if (day < TODAY || day > MAX_DAY) {
+      err = '只能预约今天和明天的座位';
+    } else if (toMin(e) <= toMin(s)) {
+      err = '结束时间要晚于开始时间';
+    } else if (day === TODAY && toMin(s) <= nowMin()) {
+      err = '这个时间已经开始，请选择更晚的开始时间或改约明天';
+    } else {
+      var conflict = findConflict(day, s, e);
+      if (conflict) {
+        err = conflict[1]
+          ? '这个时间和你在该座位已有的预约（' + conflict[0] + '）重叠，请换个时间'
+          : '这个时间已被他人预约（' + conflict[0] + '），请换个时间或座位';
+      }
+    }
+    errorEl.textContent = err;
+    submitBtn.disabled = !!err || !startSel.options.length;
+    return !err;
+  }
+
+  // 按日期生成可选的开始时间（今天只能选还没开始的 30 分钟档）
+  function fillStarts(day, preferStart, preferEnd) {
+    renderBusy();
+    var isToday = day === TODAY;
+    var minStart = ceilStep(nowMin());
+    var starts = ALL_TIMES.slice(0, -1).filter(function (t) {
+      return !isToday || toMin(t) >= minStart;
+    });
+    if (!starts.length) {
+      startSel.innerHTML = '';
+      endSel.innerHTML = '';
+      errorEl.textContent = '今天剩余时间已经不够预约，请把日期改成明天';
+      submitBtn.disabled = true;
+      durationEl.textContent = '';
+      return;
+    }
+    setOptions(startSel, starts);
+    var s = starts.indexOf(preferStart) >= 0 ? preferStart : starts[0];
+    startSel.value = s;
+    fillEnds(s, preferEnd);
+  }
+
+  // 结束时间必须晚于开始时间；没指定或无效时默认约 2 小时
+  function fillEnds(start, preferEnd) {
+    var startMin = toMin(start);
+    var ends = ALL_TIMES.filter(function (t) { return toMin(t) > startMin; });
+    setOptions(endSel, ends);
+    var e = preferEnd;
+    if (!e || ends.indexOf(e) < 0) {
+      var target = Math.min(startMin + 120, toMin(ALL_TIMES[ALL_TIMES.length - 1]));
+      e = ends[ends.length - 1];
+      for (var i = 0; i < ends.length; i++) {
+        if (toMin(ends[i]) >= target) { e = ends[i]; break; }
+      }
+    }
+    endSel.value = e;
+    updateDuration();
+  }
+
+  function updateDuration() {
+    if (!startSel.value || !endSel.value) { durationEl.textContent = ''; return; }
+    lastChoice.start = startSel.value;
+    lastChoice.end = endSel.value;
+    var mins = toMin(endSel.value) - toMin(startSel.value);
+    if (mins <= 0) {
+      durationEl.innerHTML = '结束时间要晚于开始时间';
+    } else {
+      var h = Math.floor(mins / 60), m = mins % 60;
+      durationEl.innerHTML = '预约时长：<strong>' + (h ? h + ' 小时 ' : '') + (m ? m + ' 分钟' : '') + '</strong>（' + startSel.value + ' – ' + endSel.value + '）';
+    }
+    refreshValidation();
+  }
+
+  var lastTrigger = null;
+
+  function openModal(seatId, seatNo) {
+    lastTrigger = document.activeElement;
+    seatIdInput.value = seatId;
+    seatNoEl.textContent = seatNo;
+    errorEl.textContent = '';
+    dateInput.value = DEFAULT_STATE.day;
+    fillStarts(DEFAULT_STATE.day, lastChoice.start, lastChoice.end);
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (!submitBtn.disabled) startSel.focus();
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    // 关闭后把键盘焦点还给刚才点开的座位/按钮，方便键盘操作
+    if (lastTrigger && typeof lastTrigger.focus === 'function') lastTrigger.focus();
+    lastTrigger = null;
+  }
+
+  // 「只看空闲」开关：隐藏非空闲座位（保留位置，座位图布局不变）
+  var onlyFree = document.getElementById('only-free');
+  var seatMap = document.querySelector('.seat-map');
+  if (onlyFree && seatMap) {
+    onlyFree.addEventListener('change', function () {
+      seatMap.classList.toggle('only-free', onlyFree.checked);
+    });
+  }
+
+  // 点座位 / 点推荐按钮 → 打开确认弹窗（不会再直接提交预约）
+  document.querySelectorAll('[data-seat-id]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      openModal(btn.getAttribute('data-seat-id'), btn.getAttribute('data-seat-no'));
+    });
+  });
+
+  document.getElementById('book-close').addEventListener('click', closeModal);
+  document.getElementById('book-cancel').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (ev) {
+    if (ev.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  dateInput.addEventListener('change', function () {
+    errorEl.textContent = '';
+    if (!dateInput.value) return;
+    fillStarts(dateInput.value, startSel.value, endSel.value);
+  });
+  startSel.addEventListener('change', function () {
+    errorEl.textContent = '';
+    fillEnds(startSel.value, endSel.value);
+  });
+  endSel.addEventListener('change', function () {
+    errorEl.textContent = '';
+    updateDuration();
+  });
+
+  // 提交前先在弹窗里校验（含与已占时段的冲突）并给出明确提示，确认无误才真正预约
+  form.addEventListener('submit', function (ev) {
+    if (!refreshValidation()) {
+      ev.preventDefault();
+      return;
+    }
+    slotInput.value = startSel.value + '-' + endSel.value;
+  });
+
+  // ---------- 页面刷新：手动刷新 + 每 30 秒自动刷新（弹窗打开时暂停） ----------
+  var refreshBtn = document.getElementById('refresh-seats');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', function () { window.location.reload(); });
+  }
+  setInterval(function () {
+    if (modal.hidden && document.visibilityState === 'visible') window.location.reload();
+  }, 30000);
+
+  // 预约成功的高亮只需要出现一次：把地址里的 reserved 参数去掉，避免自动刷新后还高亮
+  if (window.history && window.history.replaceState) {
+    try {
+      var u = new URL(window.location.href);
+      if (u.searchParams.has('reserved')) {
+        u.searchParams.delete('reserved');
+        window.history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+      }
+    } catch (e) { /* 老浏览器忽略 */ }
+  }
+})();
+</script>
+{% endblock %}

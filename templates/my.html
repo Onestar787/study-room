@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>待使用的预约</h2>
+  <p class="hint">当天的预约请在时段开始前 15 分钟至开始后 30 分钟内点「签到」；超时未签到系统会自动释放座位。</p>
+  {% if credit.restricted %}
+    <div class="credit-box credit-ban">你近 7 天内有 {{ credit.expired_7d }} 次超时未签到，预约权限暂停至 <strong>{{ credit.banned_until }}</strong>，到期自动恢复。</div>
+  {% elif credit.expired_7d > 0 %}
+    <div class="credit-box credit-warn">信用提醒：近 7 天已有 {{ credit.expired_7d }} 次超时未签到，累计 3 次将暂停预约 7 天。</div>
+  {% endif %}
+  {% if upcoming %}
+    <div class="res-list" style="margin-top:12px;">
+      {% for r in upcoming %}
+        <div class="res-card" id="res-{{ r.id }}">
+          <div>
+            <div class="res-title">{{ r.seat_no }} · {{ r.zone_name }}<span class="hint" style="margin-left:6px; font-weight:400;">{{ r.building }}</span></div>
+            <div class="res-meta">{{ r.date }} {{ r.slot }}
+              {% if r.date == today %}
+                {% if r.checked_in %}<span class="badge badge-green" style="margin-left:6px;">已签到</span>
+                {% else %}<span class="badge badge-booked" style="margin-left:6px;">待签到</span>{% endif %}
+              {% else %}<span class="badge badge-booked" style="margin-left:6px;">已预约</span>{% endif %}
+            </div>
+            {% if r.checkin_code %}
+              <div class="res-meta" style="margin-top:8px;"><span class="code-label">今日取座码</span><span class="code-box">{{ r.checkin_code }}</span></div>
+            {% endif %}
+          </div>
+          <div class="res-actions">
+            {% if r.can_checkin %}
+              <form method="post" action="{{ url_for('checkin') }}" style="margin:0;">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <input type="hidden" name="id" value="{{ r.id }}">
+                <button class="btn btn-sm" type="submit">签到</button>
+              </form>
+            {% elif r.checkin_hint %}
+              <span class="hint" style="margin:0;">{{ r.checkin_hint }}</span>
+            {% endif %}
+            <form method="post" action="{{ url_for('cancel') }}" style="margin:0;" onsubmit="return confirm('确定取消这条预约吗？座位会释放给其他同学。');">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="id" value="{{ r.id }}">
+              <button class="btn btn-light btn-sm" type="submit">取消 / 释放</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="hint">目前没有待使用的预约，去「选座预约」挑一个座位吧。</p>
+  {% endif %}
+</div>
+
+{% if my_waitlist %}
+<div class="card">
+  <h2>我的候补</h2>
+  <table>
+    <tr><th>区域</th><th>日期</th><th>时段</th><th>状态</th><th>操作</th></tr>
+    {% for w in my_waitlist %}
+      <tr>
+        <td>{{ w.zone_name }}（{{ w.building }}）{% if w.seat_no %}<span class="badge badge-booked" style="margin-left:4px;">指定 {{ w.seat_no }}</span>{% endif %}</td>
+        <td>{{ w.date }}</td>
+        <td>{{ w.slot }}</td>
+        <td>
+          {% if w.status == 'waiting' %}<span class="badge badge-waiting">候补中</span>
+          {% elif w.status == 'fulfilled' %}<span class="badge badge-green">已分配到座位</span>
+          {% else %}<span class="badge badge-cancelled">已取消</span>{% endif %}
+        </td>
+        <td>
+          {% if w.status == 'waiting' %}
+            <form method="post" action="{{ url_for('waitlist_cancel') }}" onsubmit="return confirm('确定取消这条候补吗？');">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="id" value="{{ w.id }}">
+              <button class="btn btn-light btn-sm" type="submit">取消候补</button>
+            </form>
+          {% else %}<span class="hint" style="margin:0;">—</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>历史记录</h2>
+  {% if history %}
+    <p class="hint" style="margin-top:0;">共 {{ history|length }} 条，{% if history|length > 10 %}默认显示最近 10 条，其余可展开查看。{% else %}按时间倒序排列。{% endif %}</p>
+    <div class="res-list">
+      {% for r in history[:10] %}
+        <div class="res-card done" id="res-{{ r.id }}">
+          <div>
+            <div class="res-title" style="font-size:15px;">{{ r.seat_no }} · {{ r.zone_name }}<span class="hint" style="margin-left:6px; font-weight:400;">{{ r.building }}</span></div>
+            <div class="res-meta">{{ r.date }} {{ r.slot }}</div>
+          </div>
+          <div>
+            {% if r.status == 'cancelled' %}<span class="badge badge-cancelled">已取消</span>
+            {% elif r.status == 'expired' %}<span class="badge badge-expired">超时自动释放</span>
+            {% elif r.date < today %}<span class="badge badge-muted">已结束{% if r.checked_in %} · 已签到{% endif %}</span>
+            {% elif r.checked_in %}<span class="badge badge-green">已签到</span>
+            {% else %}<span class="badge badge-booked">已预约</span>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if history|length > 10 %}
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer; color:#2f6fed; font-size:13px;">展开查看其余 {{ history|length - 10 }} 条历史记录</summary>
+        <div class="res-list" style="margin-top:10px;">
+          {% for r in history[10:] %}
+            <div class="res-card done" id="res-{{ r.id }}">
+              <div>
+                <div class="res-title" style="font-size:15px;">{{ r.seat_no }} · {{ r.zone_name }}<span class="hint" style="margin-left:6px; font-weight:400;">{{ r.building }}</span></div>
+                <div class="res-meta">{{ r.date }} {{ r.slot }}</div>
+              </div>
+              <div>
+                {% if r.status == 'cancelled' %}<span class="badge badge-cancelled">已取消</span>
+                {% elif r.status == 'expired' %}<span class="badge badge-expired">超时自动释放</span>
+                {% elif r.date < today %}<span class="badge badge-muted">已结束{% if r.checked_in %} · 已签到{% endif %}</span>
+                {% elif r.checked_in %}<span class="badge badge-green">已签到</span>
+                {% else %}<span class="badge badge-booked">已预约</span>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </details>
+    {% endif %}
+  {% else %}
+    <p class="hint">还没有历史记录。</p>
+  {% endif %}
+</div>
+{% endblock %}

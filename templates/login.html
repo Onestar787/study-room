@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}登录 · 校园自习空间预约{% endblock %}
+{% block head %}
+<style>
+  .login-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; max-width: 920px; margin: 26px auto 10px; align-items: stretch; }
+  .login-hero { background: linear-gradient(135deg, #1e3a5f, #2f6fed); color: #fff; border-radius: 16px; padding: 34px 32px; display: flex; flex-direction: column; justify-content: center; box-shadow: 0 10px 30px rgba(47, 111, 237, .25); }
+  .login-hero h1 { font-size: 26px; margin: 0 0 10px; line-height: 1.4; }
+  .login-hero p { margin: 0 0 22px; color: #d7e6ff; line-height: 1.7; }
+  .feature { display: flex; gap: 10px; margin-bottom: 12px; align-items: flex-start; }
+  .feature .f-icon { width: 26px; height: 26px; border-radius: 8px; background: rgba(255, 255, 255, .18); display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+  .feature b { display: block; font-size: 14px; }
+  .feature span { color: #cfe0f5; font-size: 12px; }
+  .login-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 30px 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); display: flex; flex-direction: column; justify-content: center; }
+  .login-card h2 { font-size: 20px; margin-bottom: 4px; }
+  .demo-tip { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #475569; margin-top: 14px; line-height: 1.8; }
+  @media (max-width: 760px) {
+    .login-wrap { grid-template-columns: 1fr; gap: 14px; margin-top: 8px; }
+    .login-hero { padding: 24px 20px; }
+    .login-hero h1 { font-size: 21px; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-hero">
+    <h1>校园自习空间<br>智能预约与空闲座位共享系统</h1>
+    <p>选座、签到、释放、候补一站式完成，让每个空位都不被浪费。</p>
+    <div class="feature"><div class="f-icon">1</div><div><b>智能推荐座位</b><span>按你的历史习惯优先推荐常坐的那一排</span></div></div>
+    <div class="feature"><div class="f-icon">2</div><div><b>超时自动释放</b><span>开始 30 分钟未签到自动释放，座位共享给其他同学</span></div></div>
+    <div class="feature"><div class="f-icon">3</div><div><b>候补捡漏</b><span>约满可登记候补，有人取消时按顺序自动分配并通知</span></div></div>
+    <div class="feature"><div class="f-icon">4</div><div><b>空座速查</b><span>各区域任意时段剩余空位一目了然</span></div></div>
+  </div>
+  <div class="login-card">
+    <h2>登录 / 首次注册</h2>
+    <p class="hint">第一次使用：填学号、姓名、密码，会自动注册；之后登录只需学号和密码。</p>
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>学号
+        <input name="student_id" required placeholder="例如 2024001" autocomplete="username">
+      </label>
+      <label>姓名（首次注册必填）
+        <input name="name" placeholder="例如 张三">
+      </label>
+      <label>密码
+        <input name="password" type="password" required autocomplete="current-password">
+      </label>
+      <button class="btn" type="submit" style="width:100%; padding:10px;">进入系统</button>
+    </form>
+    <div class="demo-tip">
+      演示用管理员账号：<strong>admin</strong> / 密码 <strong>admin123</strong><br>
+      普通同学：任意学号 + 姓名 + 密码即可注册
+    </div>
+  </div>
+</div>
+{% endblock %}

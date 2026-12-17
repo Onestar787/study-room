@@ -1,0 +1,14 @@
+# 镜像里只需要运行代码，不打包本地环境、数据库和文档
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+study.db
+study.db-wal
+study.db-shm
+.env
+README.md
+DEPLOY.md
+seed_demo.py
+start.bat
